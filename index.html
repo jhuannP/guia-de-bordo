@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#073e3d">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<link rel="icon" href="data:,">
+<title>Guia de bordo</title>
+<style>
+*{box-sizing:border-box}body{padding:30px;margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;text-align:center;color:#fffdf2;font:16px/1.55 system-ui,sans-serif;background:radial-gradient(ellipse at top right,#12655d,transparent 70%),#062f35}
+main{width:min(420px,100%)}svg{color:#ffab86;width:60px;height:auto}h1{font:400 clamp(36px,8vw,54px)/1.12 Georgia,serif;letter-spacing:-.045em;margin:16px 0}
+p{color:#e0efeb;margin:12px 0 20px}button,input{font:inherit;border:1px solid #a3ccc5;padding:13px 18px;border-radius:12px}input{background:#ffffff0e;color:white;width:100%}input::placeholder{color:#c0d4cc}button{background:#ffa57e;color:#192f2d;font-weight:650;cursor:pointer;border:none;margin-top:15px;border-radius:30px;padding-inline:26px}button:focus-visible,input:focus-visible{outline:3px solid #f6e7b1;outline-offset:4px}
+</style></head>
+<body>
+<main>
+<svg aria-hidden="true" viewBox="0 0 60 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M31 4v38H6Q22 25 31 4Zm5 9v29h17a66 66 0 0 0-17-29ZM4 47h52l-7 8H11zM3 59q7-4 14 0t14 0t14 0t12 0"/></svg>
+<h1>Guia de bordo</h1>
+<p id="status" role="status">Abrindo seu guia…</p>
+<form hidden id="access" autocomplete="off">
+<input type="password" name="link" id="link" required placeholder="Cole aqui o link completo" aria-label="Link completo do guia" autocomplete="off" autocorrect="off" spellcheck="false">
+<button type="submit">Abrir guia</button>
+</form>
+<noscript>Para abrir o guia, ative o JavaScript no navegador.</noscript>
+</main>
+<script>
+(function(){
+ 'use strict'
+ const form=document.getElementById('access'),message=document.getElementById('status')
+ function promptLink(msg){
+  message.textContent=msg
+  form.hidden=false
+ }
+ form.onsubmit=event=>{
+  event.preventDefault()
+  let text=document.getElementById('link').value.trim(),frag=text.split('#').pop()
+  if(!/^k=[A-Za-z0-9_-]{43}(&s=[a-z0-9-]+)?$/.test(frag)){promptLink('Faltou parte do link. Copie o endereço completo, inclusive o trecho depois do sinal #.');return}
+  history.replaceState(null,'',location.pathname+'#'+frag)
+  location.reload()
+ }
+ const params=new URLSearchParams(location.hash.slice(1))
+ const secret=params.get('k')
+ const start=params.get('s')
+ if(!secret||!/^[A-Za-z0-9_-]{43}$/.test(secret)){
+  promptLink('Este guia abre com o link completo que você recebeu. Cole o endereço inteiro, inclusive o trecho depois do sinal #.')
+  return
+ }
+ if(!window.crypto||!crypto.subtle){promptLink('Abra o link completo com HTTPS em um navegador atualizado.');return}
+ async function read(){
+  let resp
+  try{resp=await fetch('./conteudo.bin',{credentials:'omit',referrerPolicy:'no-referrer'})
+   if(!resp.ok)throw Error()
+  }catch{promptLink('Não foi possível carregar o arquivo. Confira a conexão e abra o link novamente.');return}
+  const data=new Uint8Array(await resp.arrayBuffer())
+  const raw=Uint8Array.from(atob(secret.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0))
+  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])
+  const original=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},key,data.subarray(12))
+  const doc=new TextDecoder().decode(original)
+  const page=doc.replace('<head>','<head><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive"><link rel="icon" href="data:,">')
+   .replace('<div class="menulist">','<button type="button" data-offline class="solid" style="margin:0 0 16px">Baixar guia offline</button><div class="menulist">')
+  document.open()
+  document.write(page)
+  document.close()
+  const target=(id)=>id&&document.getElementById(id)
+  if(target(start))requestAnimationFrame(()=>target(start).scrollIntoView({behavior:'instant'}))
+  document.addEventListener('click',e=>{
+   const btn=e.target.closest('[data-offline]')
+   if(btn){
+     const link=document.createElement('a')
+     link.href=URL.createObjectURL(new Blob([original],{type:'text/html;charset=utf-8'}))
+     link.download='panama.html'
+     link.click()
+     setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+     return
+   }
+   const a=e.target.closest('a[href^="#"]')
+   if(!a)return
+   const id=a.getAttribute('href').slice(1),where=target(id)
+   if(!where)return
+   e.preventDefault()
+   history.pushState(null,'',location.pathname+'#k='+secret+'&s='+encodeURIComponent(id))
+   where.scrollIntoView()
+  })
+  addEventListener('popstate',()=>{
+    const id=new URLSearchParams(location.hash.slice(1)).get('s')||'inicio'
+    if(target(id))target(id).scrollIntoView({behavior:'instant'})
+  })
+ }
+ read().catch(()=>promptLink('Este link não abriu o guia. Copie o endereço completo da mensagem original e tente de novo.'))
+})()
+</script>
+</body>
+</html>
+
