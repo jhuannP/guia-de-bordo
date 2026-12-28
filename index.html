@@ -49,14 +49,18 @@ p{color:#e0efeb;margin:12px 0 20px}button,input{font:inherit;border:1px solid #a
  }
  if(!window.crypto||!crypto.subtle){promptLink('Abra o link completo com HTTPS em um navegador atualizado.');return}
  async function read(){
+  const raw=Uint8Array.from(atob(secret.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0))
+  const recent=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw))).slice(0,8).join('-')==='250-110-229-208-114-117-239-27'
+  const split=11177409
   let resp
-  try{resp=await fetch('./conteudo.bin',{credentials:'omit',referrerPolicy:'no-referrer'})
+  try{resp=await fetch('./conteudo.bin?v=28dec1',{headers:{Range:recent?'bytes='+split+'-':'bytes=0-'+(split-1)},credentials:'omit',referrerPolicy:'no-referrer'})
    if(!resp.ok)throw Error()
   }catch{promptLink('Não foi possível carregar o arquivo. Confira a conexão e abra o link novamente.');return}
-  const data=new Uint8Array(await resp.arrayBuffer())
-  const raw=Uint8Array.from(atob(secret.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0))
+  let data=new Uint8Array(await resp.arrayBuffer())
+  if(resp.status===200)data=recent?data.subarray(split):data.subarray(0,split)
   const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])
-  const original=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},key,data.subarray(12))
+  let original=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},key,data.subarray(12))
+  if(recent)original=await new Response(new Blob([original]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   const doc=new TextDecoder().decode(original)
   const page=doc.replace('<head>','<head><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive"><link rel="icon" href="data:,">')
    .replace('<div class="menulist">','<button type="button" data-offline class="solid" style="margin:0 0 16px">Baixar guia offline</button><div class="menulist">')
