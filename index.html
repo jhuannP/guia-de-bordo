@@ -53,7 +53,7 @@ p{color:#e0efeb;margin:12px 0 20px}button,input{font:inherit;border:1px solid #a
   const recent=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw))).slice(0,8).join('-')==='250-110-229-208-114-117-239-27'
   const split=11177409
   let resp
-  try{resp=await fetch('./conteudo.bin?v=28dec3',{headers:{Range:recent?'bytes='+split+'-':'bytes=0-'+(split-1)},credentials:'omit',referrerPolicy:'no-referrer'})
+  try{resp=await fetch('./conteudo.bin?v=28dec4',{headers:{Range:recent?'bytes='+split+'-':'bytes=0-'+(split-1)},credentials:'omit',referrerPolicy:'no-referrer'})
    if(!resp.ok)throw Error()
   }catch{promptLink('Não foi possível carregar o arquivo. Confira a conexão e abra o link novamente.');return}
   let data=new Uint8Array(await resp.arrayBuffer())
